@@ -25,7 +25,7 @@ if(process.argv[2]){
  await p.click('#play')
  await p.waitForFunction(()=>document.querySelector('video').currentTime>0.2)
  await p.click('#play')
- console.log('video sync',await p.evaluate(()=>[document.querySelector('video').currentTime,document.querySelector('#seek').value]))
+ await p.waitForFunction(()=>Math.abs(document.querySelector('video').currentTime-Number(document.querySelector('#seek').value))<0.45)
  await p.click('#preview')
 }
 await p.click('#demo')

@@ -121,9 +121,14 @@ function reset(){
  camera.position.copy(bounds.center).addScaledVector(new V(.64,.63,1).normalize(),bounds.radius*1.27/Math.sin(Math.min(1,camera.aspect)*21/rad))
  orbit.update()
 }
-function load(a,isDemo,name,start=0){
- route.visible=true;$('track').classList.add('on')
- closeVideo();points=a;sim=isDemo;t=start;total=a.at(-1).t;idx=0;lastEvent=-1;playing=false
+function load(a,isDemo,name,start=0,type=isDemo?'demo':'csv',preserve=false){
+ kind=type
+ profileCache=null
+ if(!preserve){
+  route.visible=true;$('track').classList.add('on')
+  closeVideo()
+ }
+ points=a;sim=isDemo;t=start;total=a.at(-1).t;idx=0;lastEvent=-1;playing=false
  let dist=0
  a.forEach((q,i)=>{if(i)dist+=q.p.distanceTo(a[i-1].p);q.dist=dist})
  events=a.filter(q=>q.msg)
@@ -136,7 +141,11 @@ function load(a,isDemo,name,start=0){
  $('logs').replaceChildren(...events.map(q=>{let b=document.createElement('button');b.textContent=q.msg;let s=document.createElement('small');s.textContent=fmt(q.t);b.append(s);b.onclick=()=>seek(q.t);return b}))
  const path=a.map(q=>q.p)
  bounds=new T.Box3().setFromPoints([...path,new V(-60,0,0),new V(60,170,0)]).getBoundingSphere(new T.Sphere())
- reset();dirty=true
+ if(!preserve)reset()
+ if(kind==='flight')labelTask('手飞回放','手飞采样')
+ if(kind==='plan')labelTask('模拟航线','规划航点')
+ if(preserve)sync()
+ dirty=true
 }
 const video=document.querySelector('video')
 function closeVideo(){dirty=true;video.pause();if(video.src)URL.revokeObjectURL(video.src);video.removeAttribute('src');video.hidden=true;$('feed').hidden=false;$('camtype').textContent='模拟云台'}
@@ -160,12 +169,8 @@ $('csv').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;e.target.value=''
  try{
   if(f.size>8000000)throw Error('文件超过 8 MB')
-  let prev=-1,a=(await f.text()).trim().split(/\r?\n/).slice(1).map((row,i)=>{
-   const parts=row.split(',').map(x=>x.trim()),[t,x,y,z]=parts.slice(0,4).map(Number)
-   if(parts.length<4||parts.length>5||parts.slice(0,4).some(v=>!v||!Number.isFinite(+v))||(!i&&t!==0)||t<=prev||t>=86400||Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>800)throw Error('请检查第 '+(i+2)+' 行的时间、坐标或列数')
-   prev=t;return {t,p:new V(x,y,z),msg:parts[4]||''}
-  })
-  if(a.length<2||a.length>50000||a.filter(q=>q.msg).length>2000)throw Error('支持 2 至 50000 个节点，最多 2000 条事件')
+  const a=parseCSV(await f.text())
+  if(!canReplace())return
   setMode('replay');load(a,false,f.name)
  }catch(err){alert(err.message)}
 }
@@ -174,7 +179,7 @@ function toggle(){if($('play').disabled)return;last=performance.now();if(t>=tota
 $('play').onclick=toggle;$('seek').oninput=e=>seek(+e.target.value)
 $('prev').onclick=()=>seek(events.findLast(q=>q.t<t-.2)?.t??0)
 $('next').onclick=()=>seek(events.find(q=>q.t>t+.01)?.t??total)
-$('demo').onclick=demo;$('help').onclick=()=>{brake();document.querySelector('dialog').showModal()}
+$('demo').onclick=()=>{if(canReplace())demo()};$('help').onclick=()=>{brake();document.querySelector('dialog').showModal()}
 $('home').onclick=reset
 $('wide').onclick=()=>{document.body.classList.toggle('wide');resize();reset()}
 $('follow').onclick=()=>{follow=!follow;$('follow').classList.toggle('on',follow);dirty=true}
@@ -183,7 +188,8 @@ $('compass').onclick=()=>{const d=orbit.getDistance();camera.position.copy(orbit
 for(let [id,m] of [['plus',.78],['minus',1.28]])$(id).onclick=()=>{camera.position.sub(orbit.target).multiplyScalar(m).add(orbit.target);orbit.update()}
 $('shot').onclick=()=>{let c=document.createElement('canvas');c.width=$('map').width;c.height=$('map').height;for(let id of ['map','overlay'])c.getContext('2d').drawImage($(id),0,0);download(c.toDataURL(),'inspection.png')}
 document.onkeydown=e=>{
- if(document.querySelector('dialog').open||e.target.matches('input[type=number]'))return
+ if(document.querySelector('dialog[open]'))return
+ if(e.target.matches('input[type=number]'))return
  if(mode==='manual'){manualKey(e);return}
  if(e.target.matches('select'))return
  if(e.code==='Space'){e.preventDefault();toggle()}
@@ -204,19 +210,35 @@ orbit.maxPolarAngle=pi*.495;orbit.minDistance=12;orbit.maxDistance=3900;orbit.ad
 function graphSeek(e){seek((e.clientX-graph.getBoundingClientRect().left-35)/(graph.clientWidth-40)*total)}
 graph.onpointerdown=e=>{graph.setPointerCapture(e.pointerId);graphSeek(e)}
 graph.onpointermove=e=>{if(graph.hasPointerCapture(e.pointerId))graphSeek(e)}
+let profileCache
 function chart(){
  let g=graph.getContext('2d'),w=graph.clientWidth,h=graph.clientHeight
- let lo=Math.min(0,...points.map(q=>q.p.y)),hi=Math.max(1,...points.map(q=>q.p.y)),x=s=>35+(w-40)*s/total,y=a=>h-9-(h-19)*(a-lo)/(hi-lo)
- g.clearRect(0,0,w,h);g.font='10px monospace';g.fillStyle='#80a1b9'
+ if(!w||!h)return
+ if(!profileCache||profileCache.w!==w||profileCache.h!==h){
+  let lo=0,hi=1
+  for(const q of points){lo=Math.min(lo,q.p.y);hi=Math.max(hi,q.p.y)}
+  profileCache={w,h,lo,hi,layers:[]}
+ }
+ const {lo,hi,layers}=profileCache
+ let x=s=>35+(w-40)*s/total,y=a=>h-9-(h-19)*(a-lo)/(hi-lo)
  function stroke(x1,y1,x2,y2,c){g.strokeStyle=c;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+ const main=g
+ if(!layers.length)for(let done of [false,true]){
+  const layer=document.createElement('canvas')
+  layer.width=graph.width;layer.height=graph.height
+  layers.push(layer);g=layer.getContext('2d');g.scale(ratio,ratio)
+ g.font='10px monospace';g.fillStyle='#80a1b9'
+
  for(let v of [lo,(lo+hi)/2,hi]){g.fillText(Math.round(v),0,y(v)+3);stroke(35,y(v),w,y(v),'#1e394e')}
  g.setLineDash([2,3]);for(let q of events)stroke(x(q.t),5,x(q.t),h-6,'#34526a');g.setLineDash([])
- for(let done of [false,true]){
-  g.save();g.beginPath();g.rect(0,0,done?x(t):w,h);g.clip()
+
+  g.save();g.beginPath();g.rect(0,0,w,h);g.clip()
   let grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,done?'#00cbe5aa':'#28789288');grad.addColorStop(1,'#047aab00')
   g.beginPath();points.forEach(q=>g.lineTo(x(q.t),y(q.p.y)));g.strokeStyle=done?'#56efff':'#428eaa';g.lineWidth=1.6;g.stroke()
   g.lineTo(w-5,h);g.lineTo(35,h);g.fillStyle=grad;g.fill();g.restore()
  }
+ g=main;g.clearRect(0,0,w,h);g.drawImage(layers[0],0,0,w,h)
+ g.save();g.beginPath();g.rect(0,0,x(t),h);g.clip();g.clearRect(0,0,w,h);g.drawImage(layers[1],0,0,w,h);g.restore()
  stroke(x(t),4,x(t),h-5,'#b7faff');g.fillStyle='#abffff';g.beginPath();g.arc(x(t),y(drone.position.y),3.5,0,pi*2);g.fill()
 }
 function overlayDraw(){
@@ -250,7 +272,7 @@ function overlayDraw(){
   g.save();g.lineJoin='round'
   drawLeg(idx+1,points.length-1,false);drawLeg(0,idx,true)
   g.restore()
-  if(mode==='planning')draft.forEach((q,i)=>mark(q,String(i+1),i===selected?'#ffba45':'#00aca9'));else{mark(points[0].p,'起点','#09ddab');if(mode!=='manual')mark(points.at(-1).p,'终点','#ffb649')}}
+  if(mode==='planning')draft.forEach((q,i)=>{if(!closed||i<draft.length-1)mark(q,String(i+1),i===selected?'#ffba45':'#00aca9')});else{mark(points[0].p,'起点','#09ddab');if(mode!=='manual')mark(points.at(-1).p,'终点','#ffb649')}}
  mark(drone.position,'','#ffc75d')
  let scale=2*orbit.getDistance()*Math.tan(21/rad)/H,m=10**Math.floor(Math.log10(scale*90))
  if(m/scale<18)m*=5;else if(m/scale<36)m*=2
@@ -261,9 +283,14 @@ function draw(){
  while(idx&&points[idx].t>t)idx--
  let a=points[idx],b=points[idx+1],u=(t-a.t)/(b.t-a.t),p=drone.position.lerpVectors(a.p,b.p,u),vel=b.p.clone().sub(a.p).divideScalar(b.t-a.t)
  let target=new V(0,94,5)
- if(mode==='manual'){
-  p.copy(pilot);vel.copy(motion);let pitch=+$('tilt').value/rad
-  target.copy(p).add(new V(Math.sin(bearing)*Math.cos(pitch),Math.sin(pitch),-Math.cos(bearing)*Math.cos(pitch)))
+ const pose=viewPose(a,b,u)
+ if(mode==='manual'){p.copy(pilot);vel.copy(motion)}
+ if(pose){
+  const angle=pose[0]/rad,pitch=pose[3]/rad
+  target.copy(p).add(new V(Math.sin(angle)*Math.cos(pitch),Math.sin(pitch),-Math.cos(angle)*Math.cos(pitch)))
+ }else if(kind==='plan'){
+  target.y=clamp(p.y,5,153)
+  if(Math.abs(p.z)>=30&&Math.abs(p.z)<=34&&Math.abs(p.y-94)>3)target.x=p.x
  }else if(sim&&((t>=185&&t<443)||(t>=690&&t<948))){
   let j=((t>=690?t-690:t-185)/86)|0,angle=.12+[2,1,0][j]*pi*2/3
   let dir=new V(-Math.sin(angle),Math.cos(angle),0)
@@ -271,7 +298,13 @@ function draw(){
  }
  cam.position.copy(p);cam.lookAt(target)
  let delta=target.sub(p),yaw=Math.atan2(delta.x,-delta.z)*rad
- drone.rotation.y=Math.atan2(delta.x,delta.z)
+ const heading=((pose?pose[0]:Math.atan2(vel.x,-vel.z)*rad)%360+360)%360
+ if(pose){
+  yaw=heading
+  cam.rotation.set(pose[3]/rad,-pose[0]/rad,0,'YXZ')
+  drone.rotation.set(-pose[1]/rad,Math.PI-pose[0]/rad,-pose[2]/rad,'YXZ')
+ }else drone.rotation.set(0,Math.atan2(delta.x,delta.z),0,'YXZ')
+ instruments(p,vel,heading,pose)
  drone.scale.setScalar(clamp(camera.position.distanceTo(p)/350,.13,3))
  if(follow){camera.position.add(p.clone().sub(orbit.target));orbit.target.copy(p);orbit.update()}
  $('compass').style.transform='rotate('+orbit.getAzimuthalAngle()*rad+'deg)'
@@ -280,7 +313,7 @@ function draw(){
  $('state').textContent=playing?'回放中':t===total?'已结束':'已暂停'
  $('height').textContent=p.y.toFixed(1)+' m';$('play').textContent=playing?'Ⅱ':'▶';$('time').textContent=fmt(t)+' / '+fmt(total);$('seek').value=t
  const val=(v,s=' m')=>v.toFixed(1)+s
- params([val(p.x),val(p.z),val(p.y),val(Math.hypot(vel.x,vel.z),' m/s'),val(vel.y,' m/s'),val((360+Math.atan2(vel.x,-vel.z)*rad)%360,'°'),val(a.dist+(b.dist-a.dist)*u),fmt(t)])
+ params([val(p.x),val(p.z),val(p.y),val(Math.hypot(vel.x,vel.z),' m/s'),val(vel.y,' m/s'),val(heading,'°'),val(a.dist+(b.dist-a.dist)*u),fmt(t)])
  battery(sim?[Math.round(98-56*t/total)+' %',val(26+8*t/total,' °C'),val(51-5*t/total,' V')]:['—','—','—'])
  gimbal([val(yaw,'°'),val(Math.atan2(delta.y,Math.hypot(delta.x,delta.z))*rad,'°')])
  let e=events.findLastIndex(q=>q.t<=t)
@@ -289,8 +322,10 @@ function draw(){
   let el=logs.children[e];if(el){el.classList.add('on');logs.scrollTop=el.offsetTop-logs.children[0].offsetTop-logs.clientHeight*.4}
   lastEvent=e
  }
- renderer.render(scene,camera);overlayDraw();if(mode==='manual')pilotHUD();else chart()
- if(video.hidden&&!document.body.classList.contains('wide')){
+ if(fpv)renderCockpit()
+ else{renderer.render(scene,camera);overlayDraw()}
+ if(mode==='manual')pilotHUD();else chart()
+ if(video.hidden&&!fpv&&!document.body.classList.contains('wide')){
   drone.visible=false;feed.render(scene,cam);drone.visible=true
  }else sync()
 }

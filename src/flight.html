@@ -13,11 +13,25 @@ nav{display:flex;gap:5px;margin-left:16px}nav button{border-color:transparent;ba
 #notice{position:absolute;top:74px;left:15px;padding:8px 12px;background:#081929de;border-radius:5px;color:#ffcf89;pointer-events:none}
 @media(max-width:1100px){header{padding:6px;gap:4px}nav{margin:0;gap:2px}nav button,header button,header .file{padding:5px;font-size:12px}header strong{font-size:14px}}
 @media(max-width:850px){.planning #planner{order:-2}#planMap{max-width:310px;margin:auto}.manual article{min-height:600px}.pad{width:76px;height:76px}#sticks small{font-size:10px}#sticks button{font-size:11px;padding:4px}}
+#files #recoveryInfo{color:#89bebf}#tasks,#fpv{color:#77f3ef}
+#planner #templates{width:100%;margin:4px 0}
+#hud{position:absolute;inset:0;pointer-events:none}
+#warning,#hudData{position:absolute;bottom:47px;left:50%;transform:translateX(-50%);padding:7px 13px;border-radius:5px;background:#271c0de8;color:#ffcd72;white-space:nowrap}
+#warning.danger{background:#841f24;color:white}
+#hudData{bottom:9px;background:#051628d9;color:white;font:14px monospace}
+#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:32px monospace;color:white;text-shadow:0 0 4px black}
+.fpv main{position:fixed;inset:0;z-index:4;height:100dvh;min-height:0;background:#050e19;display:flex;padding:0}
+.fpv article{flex:1;height:100%;min-height:0}.fpv aside,.fpv .tools,.fpv .legend,.fpv #compass,.fpv .bar>*:not(#fpv):not(b):not(i){display:none!important}
+.fpv #fpv{background:#126477;color:white}.fpv #stage{border:0}.fpv #profile{height:112px}
+.fpv #notice{top:62px}.fpv #sticks{min-height:150px}
+@media(max-width:1250px){header{gap:4px;padding:5px}header button,header .file,nav button{font-size:12px;padding:5px}header nav{margin:0}header strong{font-size:14px}}
+@media(max-width:1000px){header em{display:none}}
 </style>
 <aside id="planner"><section><h3>航线规划<i></i><em id="summary"></em></h3>
 <canvas width="620" height="620" id="planMap"></canvas>
 <small>北向上 · 点击加点，拖动调整</small>
-<div class="row"><button id="ring">环绕模板</button><button id="clearRoute">清空</button><button id="undo">撤销</button></div>
+<select id="templates" aria-label="巡检模板"><option value="">选择巡检模板…</option><option value="tower">塔筒 · 垂直巡检</option><option value="hub">机舱 · 四面环绕</option><option value="front">三支叶片 · 迎风面</option><option value="back">三支叶片 · 背风面</option></select>
+<div class="row"><button id="closed">闭合</button><button id="ring">环绕模板</button><button id="clearRoute">清空</button><button id="undo">撤销</button></div>
 <div class="row"><b style="white-space:nowrap" id="wpTitle"></b><i></i><button id="earlier">前移</button><button id="later">后移</button><button id="removeWp">删除</button></div>
 <div class="grid"><label>东向 / m<input id="east" type="number" min="-140" max="140"></label><label>南向 / m<input id="south" type="number" min="-140" max="140"></label><label>高度 / m<input id="alt" type="number" min="2" max="230"></label><label>全程速度 m/s<input id="speed" type="number" min="1" max="20"></label></div>
 <div class="row"><button id="run">执行航线</button><button id="review">转为回放</button></div>

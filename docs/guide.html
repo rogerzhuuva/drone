@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>风迹｜从航点到三维飞行</title>
 <style>
 @page{size:1120px 790px;margin:0}*{box-sizing:border-box}body{margin:0;color:#102e42;font:19px/1.6 "PingFang SC",sans-serif;counter-reset:page}section{position:relative;padding:48px 64px;width:1120px;height:790px;break-after:page;counter-increment:page;background:#f6f9fb}section:last-of-type{break-after:auto}
-section:before{content:"风 迹    /    WIND TRACE                                         软件架构与开发说明     ·     02 版";white-space:pre;font-size:15px;letter-spacing:2px;color:#087978;font-weight:bold}
+section:before{content:"风 迹    /    WIND TRACE                                         软件架构与开发说明     ·     2.2 版";white-space:pre;font-size:15px;letter-spacing:2px;color:#087978;font-weight:bold}
 section:after{position:absolute;bottom:26px;left:64px;right:64px;border-top:1px solid #b5cbd4;padding-top:10px;content:"风电巡检模拟系统     /     离线版　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　0" counter(page) "    /    07";font:14px "PingFang SC";letter-spacing:2px;color:#527080}
 h1{font-size:40px;margin:17px 0 10px;line-height:1.35}h2{font-size:23px;color:#087978;margin:12px 0 4px}p{margin:0 0 15px}img{width:100%;border-radius:9px}article{display:grid;grid-template-columns:635px 1fr;gap:30px;margin-top:28px;align-items:center}
 aside{border-left:4px solid #07a6a0;padding:11px 19px;background:#e1f2f1;margin-top:20px}code{font:17px Menlo;color:#066579}
@@ -10,7 +10,7 @@ table{border-collapse:collapse;width:100%;font-size:18px}td,th{text-align:left;p
 a{color:#087978}svg text{font:18px "PingFang SC";text-anchor:middle;fill:white}svg .sub{font-size:15px;fill:#bfe7ec}
 </style>
 <section><h1>从航点到三维飞行</h1><p>这套软件把风机巡检录屏中的回放界面，扩展为可以手飞、规划和复盘的离线模拟器。</p>
-<article><img src="images/plan.png"><div><h2>先跑一次环绕任务</h2><p>打开 index.html，进入「航线规划」，选择「环绕模板」，再点「执行航线」。图上的数字是航点编号。</p><h2>再试一次手飞</h2><p>切换到「模拟遥控」，点击起飞。用方向键前进，点击「记录航点」。返回规划页后，列表末尾会出现这个位置。</p></div></article>
+<article><img src="images/plan.png"><div><h2>先跑一次环绕任务</h2><p>打开 index.html，进入「航线规划」，选择「环绕模板」，再点「执行航线」。图上的数字是航点编号。</p><h2>再试一次手飞</h2><p>切换到「模拟遥控」，点击起飞。用方向键前进，点击「记录航点」。点击 FPV 进入驾驶视图，按 Esc 退出。</p></div></article>
 <aside>阅读路线　先看模块如何分工，再看三维场景、遥控输入与路线计算。最后两页介绍回放、构建和验证。</aside></section>
 <section><h1>软件架构　三个入口共用一套场景</h1><p>浏览器在本机完成输入处理、位置计算、绘制和文件读写。箭头表示数据传递方向。</p>
 <svg width="992" height="350" viewBox="0 0 992 350">
@@ -26,7 +26,7 @@ a{color:#087978}svg text{font:18px "PingFang SC";text-anchor:middle;fill:white}s
 <text x="150" y="297">Three.js 三维场景</text><text x="150" y="322" class="sub">主视角与云台视角</text>
 <text x="496" y="297">Canvas 与界面控件</text><text x="496" y="322" class="sub">轨迹、剖面、参数与事件</text>
 <text x="842" y="297">本地文件输出</text><text x="842" y="322" class="sub">CSV 轨迹与 PNG 视图</text></svg>
-<div class="cols"><div><h2>模块如何协作</h2>flight.js 处理手飞和规划，app.js 负责载入任务、推进时间和绘图。构建后两者处于同一个 JavaScript 模块中。</div><div><h2>为什么可以离线</h2>构建脚本把页面、控件、业务代码和三维库一起写入 HTML。用户无需启动服务器，运行时也无需地图服务。</div></div></section>
+<div class="cols"><div><h2>模块如何协作</h2>flight.js 负责手飞与规划，app.js 驱动画面。tasks.js 管理文件，instruments.js 计算姿态、驾驶视图和告警。</div><div><h2>为什么可以离线</h2>构建脚本把页面、控件、业务代码和三维库一起写入 HTML。用户无需启动服务器，运行时也无需地图服务。</div></div></section>
 <section><h1>三维场景　从几何体搭出一座风场</h1><p>主视角显示无人机与风机的位置关系。右上角的虚拟相机从飞机所在位置观察同一座风机。</p>
 <article><img src="images/pilot.png"><div><h2>地形与植被</h2><p>程序叠加不同尺度的噪声，改变平面网格的高度。大量树木共用锥体几何，只改变每棵树的位置、尺寸和颜色。</p><h2>风机与无人机</h2><p>塔筒使用渐缩圆柱，机舱使用长方体。以轮毂为中心，每隔 120° 放置一支分段叶片。无人机由机身、机臂和四个旋翼组成。</p></div></article>
 <aside>航线标记通过相机投影换算成屏幕坐标，再由 Canvas 叠加绘制。标记可能穿过遮挡物，无法判断净空。</aside></section>
@@ -37,7 +37,7 @@ a{color:#087978}svg text{font:18px "PingFang SC";text-anchor:middle;fill:white}s
 <tr><td>方向键</td><td>向前、后、左、右移动</td><td>将输入向量按机头方向旋转，限制斜向合速度。</td></tr>
 <tr><td>空格或悬停</td><td>停止移动</td><td>清空按键、摇杆量和正在执行的自动动作。</td></tr>
 <tr><td>模拟返航</td><td>回到 H 点</td><td>依次执行升高、水平返回和降落三个目标。</td></tr></table>
-<div class="cols"><div><h2>一次可复现的测试</h2>标准档水平速度为 10 米/秒。测试时从南向 85 米处起飞，朝北前进约 0.9 秒，南向位置降至约 76 米。</div><div><h2>模型边界</h2>水平各轴限制在 ±140 米，高度为 2～230 米。这里用位置变化模拟操纵，未计算真实动力学、风阻、电机和碰撞。</div></div></section>
+<div class="cols"><div><h2>一次可复现的测试</h2>标准档水平速度为 10 米/秒。测试时从南向 85 米处起飞，朝北前进约 0.9 秒，南向位置降至约 76 米。</div><div><h2>模型边界</h2>水平各轴限制在 ±140 米，高度为 2～230 米。接近主风机时按简化几何提示。系统未模拟动力学或自动避障。</div></div></section>
 <section><h1>航线规划　把地图上的点换算成时间</h1><p>编辑器保存一组有顺序的三维坐标。点击平面图添加位置，拖动修改水平坐标，高度单独输入。</p>
 <div class="row"><div>点选或手飞打点<small>东向、高度、南向</small></div><span>→</span><div>调整顺序和速度<small>draft 草稿</small></div><span>→</span><div>计算每一段距离<small>compilePlan()</small></div><span>→</span><div>累加抵达时间<small>交给 load() 播放</small></div></div>
 <h2>算一段有高度变化的航线</h2>
@@ -50,17 +50,17 @@ a{color:#087978}svg text{font:18px "PingFang SC";text-anchor:middle;fill:white}s
 <section><h1>回放与存储　统一时间轴如何工作</h1><p>拖动进度条、点击日志或选择高度曲线，都会改变同一个时间变量 t。下一帧据此重算画面。</p>
 <div class="row"><div>定位相邻航点<small>a.t ≤ t ≤ b.t</small></div><span>→</span><div>计算进度比例<small>u = (t − a.t) / (b.t − a.t)</small></div><span>→</span><div>按比例插值<small>位置 = a.p + u × (b.p − a.p)</small></div></div>
 <table><tr><th>数据形式</th><th>保存内容</th><th>用途和限制</th></tr>
-<tr><td>浏览器草稿</td><td>航点数组和全程速度</td><td>自动尝试本地保存。换浏览器或移动文件后可能不可用。</td></tr>
+<tr><td>浏览器草稿</td><td>航线草稿和最近一次手飞</td><td>手飞约每 2 秒备份，新手飞覆盖旧记录。</td></tr>
 <tr><td>CSV 文件</td><td>秒、东向米、高度米、南向米、事件</td><td>用于再次回放，不恢复编辑草稿、机头姿态或云台角度。</td></tr>
 <tr><td>PNG 文件</td><td>主视图与航线叠层</td><td>保存当前观察角度，方便比较不同路径。</td></tr>
 <tr><td>本地录像</td><td>用户选择的媒体文件</td><td>按回放时间定位。需要同一起点、原速录制的文件。</td></tr></table>
-<h2>为什么手飞回放里的画面方向会变化</h2><p>手飞时云台跟随机头和俯仰滑块。结束后只把位置与时间交给回放模块，虚拟相机重新朝向轮毂。如果要重现当时的观察方向，需要额外记录航向与云台角度。</p></section>
+<h2>保存手飞和恢复编辑</h2><p>在「任务文件」下载 JSON，保留手飞航向、模拟俯仰和横滚、云台俯仰与航线草稿。打开规划时保存的文件可继续编辑。点击「恢复手飞」查看最近备份。</p></section>
 <section><h1>构建与验证　从源文件到离线应用</h1>
 <div class="row"><div>界面与逻辑<small>HTML、CSS、JavaScript</small></div><span>＋</span><div>本地依赖<small>Three.js、OrbitControls</small></div><span>→</span><div>构建脚本<small>python3 build.py</small></div><span>→</span><div>运行入口<small>index.html</small></div></div>
 <table><tr><th>修改目标</th><th>源文件</th><th>检查方法</th></tr>
 <tr><td>界面和布局</td><td>ui.html、flight.html、sticks.html</td><td>切换三种模式，检查面板和输入控件。</td></tr>
 <tr><td>三维与回放</td><td>app.js、vendor/</td><td>旋转视角、跳转时间、导入轨迹并导出图片。</td></tr>
-<tr><td>遥控和规划</td><td>flight.js</td><td>测试起飞、移动、添加航点和转回放。</td></tr>
-<tr><td>浏览器测试</td><td>qa.cjs、test-flight.cjs</td><td>使用 Node、Playwright 和 Chrome 运行测试。</td></tr></table>
-<div class="cols"><div><h2>复现步骤</h2>在源码目录运行 <code>python3 build.py</code>，用 Chrome 打开生成的文件。当前开发机上运行 <code>sh verify.sh</code> 可复测。其他电脑需配置 Node 模块路径。</div><div><h2>实现范围</h2>参考原录屏和<a href="https://support.dji.com/help/content?customId=zh-cn03400007343&amp;documentType=artical&amp;lang=zh-CN&amp;paperDocType=paper&amp;re=CN&amp;spaceId=34">大疆航点飞行说明</a>设计交互。未接入 DJI SDK、真机、卫星地图或后台服务。模拟结果仅用于软件演示。</div></div>
+<tr><td>遥控和规划</td><td>flight.js、tasks.js</td><td>测试起飞、移动、添加航点和转回放。</td></tr>
+<tr><td>浏览器测试</td><td>tests/ 下的测试脚本</td><td>使用 Node、Playwright 和 Chrome 运行测试。</td></tr></table>
+<div class="cols"><div><h2>复现步骤</h2>在源码目录运行 <code>python3 build.py</code>，用 Chrome 打开生成的文件。安装 Chrome 后运行 <code>npm ci</code> 和 <code>sh verify.sh</code> 复测。</div><div><h2>实现范围</h2>参考原录屏和<a href="https://support.dji.com/help/content?customId=zh-cn03400007343&amp;documentType=artical&amp;lang=zh-CN&amp;paperDocType=paper&amp;re=CN&amp;spaceId=34">大疆航点飞行说明</a>设计交互。未接入 DJI SDK、真机、卫星地图或后台服务。模拟结果仅用于软件演示。</div></div>
 </section></html>

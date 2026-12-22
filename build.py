@@ -20,7 +20,7 @@ def build():
     imports = {"three": module("three.module.js"), "controls": module("OrbitControls.js")}
     mapping = '<script type="importmap">' + json.dumps({"imports": imports}) + '</script>'
     app = "import * as T from 'three';import {OrbitControls} from 'controls';\n"
-    app += source("app.js").replace("/*FLIGHT*/", source("flight.js"))
+    app += source("app.js").replace("/*FLIGHT*/", source("flight.js") + "\n" + source("tasks.js") + "\n" + source("instruments.js"))
     page = source("ui.html").replace('<script type="module">', mapping + '<script type="module">')
     page = page.replace("/*APP*/", app).replace("<!--PLAN-->", source("flight.html"))
     page = page.replace("<!--STICKS-->", source("sticks.html"))
