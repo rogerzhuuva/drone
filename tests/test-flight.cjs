@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict')
+const output=__dirname+'/../test-results/'
+require('node:fs').mkdirSync(output,{recursive:true})
+const {pathToFileURL}=require('node:url')
+const path=require('node:path')
+const {chromium}=require('playwright')
+;(async()=>{
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+const p=await browser.newPage({viewport:{width:1500,height:950}})
+p.setDefaultTimeout(9000)
+p.on('pageerror',err=>{throw err})
+await p.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href)
+const click=id=>p.click('#'+id),wait=()=>p.waitForTimeout(480),snap=async name=>{await wait();await p.screenshot({path:output+name+'.png'})}
+await click('planning');await snap('plan')
+await click('clearRoute')
+let m=await p.locator('#planMap').boundingBox()
+for(let [x,y] of [[.25,.6],[.75,.67],[.78,.24]])await p.mouse.click(m.x+x*m.width,m.y+y*m.width)
+await wait();assert.equal(await p.innerText('#summary'),'3 个点')
+await p.fill('#alt','121');await p.press('#alt','Tab')
+await click('run');await wait();console.log(await p.innerText('#time'))
+await click('review');await click('manual');await click('lift')
+await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('30.0'))
+await p.keyboard.down('ArrowUp');await p.waitForTimeout(900);await p.keyboard.up('ArrowUp');await click('pin')
+await snap('pilot')
+console.log(await p.innerText('#params'))
+await click('finish');await wait();console.log(await p.innerText('#time'))
+await click('planning');await wait();assert.equal(await p.innerText('#summary'),'4 个点')
+await click('ring');await click('review')
+}finally{await browser.close()}
+})()

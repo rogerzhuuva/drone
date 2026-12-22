@@ -1,0 +1,13 @@
+{
+  "name": "windtrace-drone",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node tests/test-flight.cjs && node tests/qa.cjs",
+    "docs": "node scripts/print.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

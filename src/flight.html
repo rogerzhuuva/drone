@@ -1,0 +1,24 @@
+<style>
+nav{display:flex;gap:5px;margin-left:16px}nav button{border-color:transparent;background:transparent;font-size:14px;padding:9px 14px}
+[hidden],#planner,#sticks,.manual #profile,.manual .transport,.manual #wide,.planning main>aside:first-child,.planning #wide{display:none!important}
+.planning #planner{display:flex!important}.manual #sticks{display:flex!important;align-items:center;justify-content:space-around;min-height:172px}
+#sticks{text-align:center;padding:8px;gap:8px}#sticks .row{justify-content:center;flex-wrap:wrap;gap:6px;margin:9px 0}
+.pad{width:104px;height:104px;margin:5px auto;border-radius:100%;border:1px solid #35617d;background:linear-gradient(#32546d,#32546d) center/1px 100% no-repeat,linear-gradient(#32546d,#32546d) center/100% 1px no-repeat,radial-gradient(#153b52,#071725);display:grid;place-items:center;touch-action:none;cursor:grab}
+.pad div{width:34px;height:34px;border-radius:100%;background:radial-gradient(#57ecee,#139db7);box-shadow:0 0 12px #5dfb;border:3px solid #b5faff;pointer-events:none}
+#planner section{padding:10px}#planner h3{padding:4px 0 10px}#planMap{width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;display:block;margin:8px 0}
+#planner .row{gap:5px;margin:6px 0}#planner button{flex:1;padding:6px 4px;font-size:12px}
+#planner input{background:#061625;border:1px solid #294663;color:white;width:100%;padding:6px;border-radius:4px;margin-top:4px}#planner .grid{padding:5px 0}
+#waypoints{overflow:auto;max-height:145px}#waypoints button{display:block;width:100%;margin:3px 0;text-align:left;padding:6px}
+#planner #run,#lift{background:#087888;color:white}button:disabled{opacity:.45;cursor:default}
+#notice{position:absolute;top:74px;left:15px;padding:8px 12px;background:#081929de;border-radius:5px;color:#ffcf89;pointer-events:none}
+@media(max-width:1100px){header{padding:6px;gap:4px}nav{margin:0;gap:2px}nav button,header button,header .file{padding:5px;font-size:12px}header strong{font-size:14px}}
+@media(max-width:850px){.planning #planner{order:-2}#planMap{max-width:310px;margin:auto}.manual article{min-height:600px}.pad{width:76px;height:76px}#sticks small{font-size:10px}#sticks button{font-size:11px;padding:4px}}
+</style>
+<aside id="planner"><section><h3>航线规划<i></i><em id="summary"></em></h3>
+<canvas width="620" height="620" id="planMap"></canvas>
+<small>北向上 · 点击加点，拖动调整</small>
+<div class="row"><button id="ring">环绕模板</button><button id="clearRoute">清空</button><button id="undo">撤销</button></div>
+<div class="row"><b style="white-space:nowrap" id="wpTitle"></b><i></i><button id="earlier">前移</button><button id="later">后移</button><button id="removeWp">删除</button></div>
+<div class="grid"><label>东向 / m<input id="east" type="number" min="-140" max="140"></label><label>南向 / m<input id="south" type="number" min="-140" max="140"></label><label>高度 / m<input id="alt" type="number" min="2" max="230"></label><label>全程速度 m/s<input id="speed" type="number" min="1" max="20"></label></div>
+<div class="row"><button id="run">执行航线</button><button id="review">转为回放</button></div>
+<small id="estimate"></small></section><section><h3>航点顺序<i></i><small id="stored"></small></h3><div id="waypoints"></div></section></aside>
